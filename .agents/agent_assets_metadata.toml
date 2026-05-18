@@ -1,5 +1,4 @@
 uploads = []
-outputs = []
 
 [[generated]]
 id = "6dDclCqE38jKz74L3fkNj"
@@ -17,10 +16,16 @@ title = "popcorn cat mascot main"
 id = "7IGMq48iqXOTPptmBGEUL"
 uri = "file://artifacts/mobile/assets/images/popcorn-strong.png"
 type = "image"
-title = "popcorn cat strong pose"
+title = "popcorn cat one arm flex natural"
 
 [[generated]]
 id = "WSIxyt2FT3PDUaEBOXIQD"
 uri = "file://artifacts/mobile/assets/images/popcorn-scan.png"
 type = "image"
 title = "popcorn cat scanning food"
+
+[[outputs]]
+id = "_Nq2qNLR-hPMm8JWTqekt"
+uri = "file://artifacts/mobile/assets/images/popcorn-strong.png"
+type = "image"
+title = "Popcorn — one arm flex"
