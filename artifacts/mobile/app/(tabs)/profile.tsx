@@ -1,9 +1,11 @@
 import * as Haptics from "expo-haptics";
+import { useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -18,6 +20,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
 import { useProfile, type UserProfile } from "@/context/ProfileContext";
 
+const POPCORN_MASCOT = require("../../assets/images/popcorn-mascot.png");
+
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -27,10 +31,12 @@ interface ChatMessage {
 function ProfileView({
   profile,
   onEdit,
+  onRetake,
   colors,
 }: {
   profile: UserProfile;
   onEdit: () => void;
+  onRetake: () => void;
   colors: ReturnType<typeof useColors>;
 }) {
   const hasContent =
@@ -96,6 +102,21 @@ function ProfileView({
           />
         ) : null}
       </View>
+
+      {/* Popcorn re-evaluate card */}
+      <Pressable
+        style={[styles.retakeCard, { backgroundColor: "#EEF5E8", borderColor: "#C8DDB8" }]}
+        onPress={onRetake}
+      >
+        <Image source={POPCORN_MASCOT} style={styles.retakeMascot} />
+        <View style={styles.retakeText}>
+          <Text style={styles.retakeTitle}>Re-evaluate my profile</Text>
+          <Text style={styles.retakeDesc}>
+            Retake the questionnaire so Popcorn can update your personalized scores
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color="#4A7C2F" />
+      </Pressable>
     </View>
   );
 }
@@ -129,6 +150,7 @@ function ProfileRow({
 export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { profile, setProfile, clearProfile } = useProfile();
   const [chatMode, setChatMode] = useState(!profile);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -262,7 +284,12 @@ export default function ProfileScreen() {
       </View>
 
       {!chatMode && profile ? (
-        <ProfileView profile={profile} onEdit={handleEdit} colors={colors} />
+        <ProfileView
+          profile={profile}
+          onEdit={handleEdit}
+          onRetake={() => router.push("/onboarding?retake=true")}
+          colors={colors}
+        />
       ) : !started ? (
         <View style={styles.startView}>
           <View style={[styles.startCard, { backgroundColor: colors.card, borderRadius: colors.radius, borderColor: colors.border }]}>
@@ -463,6 +490,33 @@ const styles = StyleSheet.create({
     padding: 16,
     fontSize: 14,
     fontFamily: "Inter_400Regular",
+  },
+  retakeCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+  },
+  retakeMascot: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+  },
+  retakeText: { flex: 1 },
+  retakeTitle: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+    color: "#2D5016",
+    marginBottom: 2,
+  },
+  retakeDesc: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    color: "#4A7C2F",
+    lineHeight: 18,
   },
   startView: {
     flex: 1,

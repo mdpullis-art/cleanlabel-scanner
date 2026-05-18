@@ -43,10 +43,10 @@ function RootLayoutNav() {
   useEffect(() => {
     if (onboardingDone === null || !profileLoaded) return;
     const inOnboarding = segments[0] === "onboarding";
+    // Only auto-redirect to onboarding on first launch (not done yet)
+    // Never redirect away — user may intentionally navigate there to retake
     if (!onboardingDone && !inOnboarding) {
       router.replace("/onboarding");
-    } else if (onboardingDone && inOnboarding) {
-      router.replace("/(tabs)");
     }
   }, [onboardingDone, profileLoaded, segments]);
 

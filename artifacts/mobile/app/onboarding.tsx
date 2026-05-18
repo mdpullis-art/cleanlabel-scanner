@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
   Animated,
@@ -83,12 +83,37 @@ const TOTAL_STEPS = 6;
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { setProfile } = useProfile();
+  const { retake } = useLocalSearchParams<{ retake?: string }>();
+  const isRetake = retake === "true";
+  const { setProfile, profile } = useProfile();
 
-  const [step, setStep] = useState(0);
-  const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
-  const [selectedDietary, setSelectedDietary] = useState<string[]>(["None"]);
-  const [selectedAllergies, setSelectedAllergies] = useState<string[]>(["None"]);
+  // Pre-populate from existing profile when retaking
+  const existingSymptomLabels = profile?.symptoms ?? profile?.conditions ?? [];
+  const initialSymptoms = SYMPTOMS
+    .filter((s) => existingSymptomLabels.includes(s.label))
+    .map((s) => s.id);
+  const initialDietary =
+    (profile?.avoid?.length ?? 0) > 0 || profile?.diet
+      ? [
+          ...(profile?.avoid ?? []),
+          ...(profile?.diet === "vegan"
+            ? ["Vegan"]
+            : profile?.diet === "vegetarian"
+            ? ["Vegetarian"]
+            : profile?.diet === "pescatarian"
+            ? ["Pescatarian"]
+            : []),
+        ]
+      : ["None"];
+  const initialAllergies =
+    (profile?.allergies?.length ?? 0) > 0 ? profile!.allergies : ["None"];
+
+  const [step, setStep] = useState(isRetake ? 1 : 0);
+  const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>(initialSymptoms);
+  const [selectedDietary, setSelectedDietary] = useState<string[]>(
+    initialDietary.length > 0 ? initialDietary : ["None"]
+  );
+  const [selectedAllergies, setSelectedAllergies] = useState<string[]>(initialAllergies);
   const [calibrationProgress] = useState(new Animated.Value(0));
   const [calibrationDone, setCalibrationDone] = useState(false);
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
@@ -185,7 +210,11 @@ export default function OnboardingScreen() {
     });
 
     await AsyncStorage.setItem(ONBOARDING_KEY, "true");
-    router.replace("/(tabs)");
+    if (isRetake) {
+      router.back();
+    } else {
+      router.replace("/(tabs)");
+    }
   }
 
   const progressWidth = `${((step + 1) / TOTAL_STEPS) * 100}%`;
@@ -396,18 +425,25 @@ export default function OnboardingScreen() {
             </>
           ) : (
             <>
-              <Text style={styles.stepTitle}>You're all set! 🎉</Text>
+              <Image source={POPCORN_STRONG} style={styles.welcomeMascot} resizeMode="contain" />
+              <Text style={styles.stepTitle}>
+                {isRetake ? "Profile updated! 🐱" : "You're all set! 🎉"}
+              </Text>
               <Text style={styles.calibrationSubtitle}>
-                Your profile is ready. Start scanning to see personalized scores.
+                {isRetake
+                  ? "Popcorn has updated your preferences. Every scan will now reflect your latest profile."
+                  : "Your profile is ready. Start scanning to see personalized scores."}
               </Text>
               <Pressable
-                style={[styles.primaryBtn, { marginTop: 32 }]}
+                style={[styles.primaryBtn, { marginTop: 24 }]}
                 onPress={() => {
                   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                   finish();
                 }}
               >
-                <Text style={styles.primaryBtnText}>Start My Journey</Text>
+                <Text style={styles.primaryBtnText}>
+                  {isRetake ? "Back to Profile" : "Start My Journey"}
+                </Text>
               </Pressable>
             </>
           )}
