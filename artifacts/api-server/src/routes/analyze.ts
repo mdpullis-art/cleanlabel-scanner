@@ -91,7 +91,7 @@ router.post("/analyze/photo", async (req, res) => {
 
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-4o",
+      model: "gpt-5.4",
       max_completion_tokens: 1500,
       messages: [
         { role: "system", content: VISION_SYSTEM_PROMPT + profileContext },
@@ -174,7 +174,7 @@ router.post("/analyze/barcode", async (req, res) => {
     );
 
     const response = await openai.chat.completions.create({
-      model: "gpt-4o",
+      model: "gpt-5.4",
       max_completion_tokens: 1500,
       messages: [
         { role: "system", content: SCORE_SYSTEM_PROMPT + profileContext },
