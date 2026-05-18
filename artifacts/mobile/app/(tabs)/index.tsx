@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -28,6 +28,7 @@ export default function ScanScreen() {
   const { setCurrentResult } = useScan();
   const { addScan } = useHistory();
   const [analyzing, setAnalyzing] = useState(false);
+  const didAutoLaunchRef = useRef(false);
 
   async function analyzeImage(base64: string, mimeType: string) {
     setAnalyzing(true);
@@ -67,21 +68,19 @@ export default function ScanScreen() {
     }
   }
 
-  async function handleCamera() {
-    if (Platform.OS === "web") {
-      handleGallery();
-      return;
-    }
+  async function openCamera() {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission needed", "Camera access is required to scan products.");
+      Alert.alert(
+        "Camera Permission Needed",
+        "Please allow camera access in your device settings to scan products."
+      );
       return;
     }
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: "images",
-      quality: 0.8,
+      quality: 0.85,
       base64: true,
-      allowsEditing: true,
     });
     if (!result.canceled && result.assets[0]) {
       const asset = result.assets[0];
@@ -94,17 +93,16 @@ export default function ScanScreen() {
     }
   }
 
-  async function handleGallery() {
+  async function openGallery() {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission needed", "Photo library access is required.");
+      Alert.alert("Permission Needed", "Please allow photo library access in settings.");
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: "images",
-      quality: 0.8,
+      quality: 0.85,
       base64: true,
-      allowsEditing: true,
     });
     if (!result.canceled && result.assets[0]) {
       const asset = result.assets[0];
@@ -116,6 +114,16 @@ export default function ScanScreen() {
       await analyzeImage(asset.base64, asset.mimeType ?? "image/jpeg");
     }
   }
+
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS === "web") return;
+      if (didAutoLaunchRef.current || analyzing) return;
+      didAutoLaunchRef.current = true;
+      const timer = setTimeout(openCamera, 300);
+      return () => clearTimeout(timer);
+    }, [analyzing])
+  );
 
   const webTopPad = Platform.OS === "web" ? 67 : 0;
 
@@ -148,81 +156,63 @@ export default function ScanScreen() {
         <Text style={[styles.logo, { color: colors.primary }]}>CleanLabel</Text>
         <Text style={[styles.tagline, { color: colors.mutedForeground }]}>
           {profile
-            ? `Scanning for ${profile.conditions.length > 0 ? profile.conditions[0] : "you"}`
+            ? `Personalized for ${profile.conditions.length > 0 ? profile.conditions[0] : "you"}`
             : "Know what's in your food"}
         </Text>
       </View>
 
       <View style={styles.body}>
-        <View style={[styles.viewfinder, { borderColor: colors.primary + "40" }]}>
-          <View
-            style={[styles.cornerTL, { borderColor: colors.primary }]}
-          />
-          <View
-            style={[styles.cornerTR, { borderColor: colors.primary }]}
-          />
-          <View
-            style={[styles.cornerBL, { borderColor: colors.primary }]}
-          />
-          <View
-            style={[styles.cornerBR, { borderColor: colors.primary }]}
-          />
-          <View style={styles.viewfinderInner}>
-            <Ionicons name="scan-outline" size={64} color={colors.primary + "60"} />
-            <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-              Point camera at ingredient label
-            </Text>
-          </View>
-        </View>
+        <Pressable
+          style={({ pressed }) => [
+            styles.scanButton,
+            {
+              backgroundColor: colors.primary,
+              borderRadius: 80,
+              opacity: pressed || analyzing ? 0.8 : 1,
+            },
+          ]}
+          onPress={() => {
+            didAutoLaunchRef.current = false;
+            openCamera();
+          }}
+          disabled={analyzing}
+        >
+          <Ionicons name="camera" size={48} color="#fff" />
+          <Text style={styles.scanButtonText}>
+            {Platform.OS === "web" ? "Take Photo" : "Tap to Scan"}
+          </Text>
+        </Pressable>
 
         <Text style={[styles.orText, { color: colors.mutedForeground }]}>or</Text>
 
-        <View style={styles.actions}>
-          <Pressable
-            style={({ pressed }) => [
-              styles.primaryBtn,
-              {
-                backgroundColor: colors.primary,
-                opacity: pressed ? 0.85 : 1,
-                borderRadius: colors.radius,
-              },
-            ]}
-            onPress={handleCamera}
-            disabled={analyzing}
-          >
-            <Ionicons name="camera" size={22} color="#fff" />
-            <Text style={styles.primaryBtnText}>Take Photo</Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.secondaryBtn,
-              {
-                backgroundColor: colors.secondary,
-                opacity: pressed ? 0.8 : 1,
-                borderRadius: colors.radius,
-                borderColor: colors.border,
-              },
-            ]}
-            onPress={handleGallery}
-            disabled={analyzing}
-          >
-            <Ionicons name="images-outline" size={20} color={colors.primary} />
-            <Text style={[styles.secondaryBtnText, { color: colors.primary }]}>
-              Choose Photo
-            </Text>
-          </Pressable>
-        </View>
+        <Pressable
+          style={({ pressed }) => [
+            styles.galleryBtn,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderRadius: colors.radius,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+          onPress={openGallery}
+          disabled={analyzing}
+        >
+          <Ionicons name="images-outline" size={18} color={colors.primary} />
+          <Text style={[styles.galleryBtnText, { color: colors.foreground }]}>
+            Choose from Photo Library
+          </Text>
+        </Pressable>
 
         {!profile && (
           <Pressable
             style={({ pressed }) => [
               styles.profileBanner,
               {
-                backgroundColor: colors.card,
-                opacity: pressed ? 0.85 : 1,
-                borderRadius: colors.radius,
+                backgroundColor: colors.secondary,
                 borderColor: colors.border,
+                borderRadius: colors.radius,
+                opacity: pressed ? 0.85 : 1,
               },
             ]}
             onPress={() => router.push("/(tabs)/profile")}
@@ -238,9 +228,6 @@ export default function ScanScreen() {
     </View>
   );
 }
-
-const CORNER_SIZE = 24;
-const CORNER_WIDTH = 3;
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
@@ -262,97 +249,43 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 24,
-    gap: 20,
+    paddingHorizontal: 32,
+    gap: 24,
   },
-  viewfinder: {
-    width: 260,
-    height: 200,
-    borderRadius: 16,
-    borderWidth: 1,
-    position: "relative",
+  scanButton: {
+    width: 160,
+    height: 160,
     alignItems: "center",
     justifyContent: "center",
+    gap: 10,
+    shadowColor: "#166534",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    elevation: 10,
   },
-  cornerTL: {
-    position: "absolute",
-    top: -1,
-    left: -1,
-    width: CORNER_SIZE,
-    height: CORNER_SIZE,
-    borderTopWidth: CORNER_WIDTH,
-    borderLeftWidth: CORNER_WIDTH,
-    borderTopLeftRadius: 8,
-  },
-  cornerTR: {
-    position: "absolute",
-    top: -1,
-    right: -1,
-    width: CORNER_SIZE,
-    height: CORNER_SIZE,
-    borderTopWidth: CORNER_WIDTH,
-    borderRightWidth: CORNER_WIDTH,
-    borderTopRightRadius: 8,
-  },
-  cornerBL: {
-    position: "absolute",
-    bottom: -1,
-    left: -1,
-    width: CORNER_SIZE,
-    height: CORNER_SIZE,
-    borderBottomWidth: CORNER_WIDTH,
-    borderLeftWidth: CORNER_WIDTH,
-    borderBottomLeftRadius: 8,
-  },
-  cornerBR: {
-    position: "absolute",
-    bottom: -1,
-    right: -1,
-    width: CORNER_SIZE,
-    height: CORNER_SIZE,
-    borderBottomWidth: CORNER_WIDTH,
-    borderRightWidth: CORNER_WIDTH,
-    borderBottomRightRadius: 8,
-  },
-  viewfinderInner: {
-    alignItems: "center",
-    gap: 12,
-  },
-  hint: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    textAlign: "center",
+  scanButtonText: {
+    color: "#fff",
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    letterSpacing: 0.3,
   },
   orText: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
   },
-  actions: {
-    width: "100%",
-    gap: 12,
-  },
-  primaryBtn: {
+  galleryBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 16,
-    gap: 10,
-  },
-  primaryBtnText: {
-    color: "#fff",
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-  },
-  secondaryBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 14,
+    paddingVertical: 13,
+    paddingHorizontal: 20,
     gap: 8,
     borderWidth: 1,
+    width: "100%",
   },
-  secondaryBtnText: {
-    fontSize: 15,
+  galleryBtnText: {
+    fontSize: 14,
     fontFamily: "Inter_500Medium",
   },
   profileBanner: {
@@ -372,7 +305,7 @@ const styles = StyleSheet.create({
   },
   loadingOverlay: {
     zIndex: 100,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(0,0,0,0.55)",
     alignItems: "center",
     justifyContent: "center",
   },
