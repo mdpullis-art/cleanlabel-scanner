@@ -10,49 +10,68 @@ function buildProfileContext(profile?: {
   avoid?: string[];
   allergies?: string[];
   diet?: string;
+  symptoms?: string[];
+  lifestyle?: Record<string, string>;
 }): string {
   if (!profile) return "";
   const parts: string[] = [];
-  if (profile.conditions?.length)
-    parts.push(`Health conditions: ${profile.conditions.join(", ")}`);
-  if (profile.avoid?.length)
-    parts.push(`Must avoid: ${profile.avoid.join(", ")}`);
-  if (profile.allergies?.length)
-    parts.push(`Allergies: ${profile.allergies.join(", ")}`);
+  const conditions = [...(profile.conditions ?? []), ...(profile.symptoms ?? [])];
+  if (conditions.length) parts.push(`Health conditions/symptoms: ${conditions.join(", ")}`);
+  if (profile.avoid?.length) parts.push(`Must avoid: ${profile.avoid.join(", ")}`);
+  if (profile.allergies?.length) parts.push(`Allergies: ${profile.allergies.join(", ")}`);
   if (profile.diet) parts.push(`Diet: ${profile.diet}`);
+  if (profile.lifestyle) {
+    const ls = Object.entries(profile.lifestyle)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(", ");
+    if (ls) parts.push(`Lifestyle: ${ls}`);
+  }
   return parts.length ? `\n\nUser health profile:\n${parts.join("\n")}` : "";
 }
 
-const SCORE_SYSTEM_PROMPT = `You are a health ingredient analyst. Given a list of ingredients, return ONLY a JSON object with this exact structure, no markdown, no explanation:
-{
+const SHARED_JSON_SCHEMA = `{
   "score": <integer 0-100>,
   "rating": <"Excellent"|"Good"|"Poor"|"Bad">,
   "productName": <string>,
+  "brand": <string, brand name or "">,
+  "aiSays": <string, 2-3 specific sentences mentioning exact ingredient names, explain why this scores the way it does>,
   "ingredients": [{"name": <string>, "risk": <"low"|"moderate"|"high">, "reason": <string or null>}],
   "flagged": [<same structure, only high-risk or notably concerning ingredients>],
   "summary": <string, 1-2 sentences about overall health impact>,
-  "personalizedNotes": <string or null>
-}
+  "personalizedNotes": <string or null, specific concerns for this user based on their profile>,
+  "seedOils": {"present": <boolean>, "items": <string[], e.g. ["Canola Oil","Soybean Oil"]>},
+  "processingProfile": {"level": <"Low"|"Moderate"|"High">, "score": <integer 0-100, 0=unprocessed 100=ultra-processed>},
+  "additives": {"present": <boolean>, "items": <string[], list of artificial additives/preservatives found, empty if none>},
+  "rawIngredients": <string, full ingredient list as plain text>,
+  "alternative": {
+    "productName": <string, a real specific healthier alternative product name>,
+    "brand": <string>,
+    "score": <integer 0-100, estimated score for the alternative>,
+    "rating": <"Excellent"|"Good"|"Poor"|"Bad">,
+    "aiSays": <string, 2-3 sentences explaining why this alternative is better>,
+    "seedOils": {"present": <boolean>, "items": <string[]>},
+    "processingProfile": {"level": <"Low"|"Moderate"|"High">, "score": <integer 0-100>},
+    "additives": {"present": <boolean>, "items": <string[]>},
+    "rawIngredients": <string, estimated or known ingredients for the alternative>
+  }
+}`;
 
-Scoring: Start at 100. Deduct for seed oils (canola, soybean, sunflower, corn, cottonseed), artificial dyes, high-fructose corn syrup, MSG, BHT/BHA/TBHQ, carrageenan, artificial sweeteners. Award points for whole food ingredients, short ingredient lists.
-Ratings: 80-100=Excellent, 60-79=Good, 40-59=Poor, 0-39=Bad.`;
+const SCORE_SYSTEM_PROMPT = `You are a health ingredient analyst. Given a product name and ingredients, return ONLY a JSON object with this exact structure, no markdown, no explanation:
+${SHARED_JSON_SCHEMA}
+
+Scoring: Start at 100. Deduct for seed oils (canola, soybean, sunflower, corn, cottonseed, rapeseed), artificial dyes (Red 40, Yellow 5, etc.), high-fructose corn syrup, MSG, BHT/BHA/TBHQ, carrageenan, artificial sweeteners (sucralose, aspartame, acesulfame K). Award points for whole food ingredients, short ingredient lists, organic.
+Ratings: 80-100=Excellent, 60-79=Good, 40-59=Poor, 0-39=Bad.
+For the alternative, suggest a real well-known product that is a cleaner version of the same category.`;
 
 const VISION_SYSTEM_PROMPT = `You are a health ingredient analyst. Analyze the ingredients label in the provided image.
 Return ONLY a JSON object with this exact structure, no markdown, no explanation:
-{
-  "score": <integer 0-100>,
-  "rating": <"Excellent"|"Good"|"Poor"|"Bad">,
-  "productName": <string, detected product name or "Unknown Product">,
-  "ingredients": [{"name": <string>, "risk": <"low"|"moderate"|"high">, "reason": <string or null>}],
-  "flagged": [<same structure, only high-risk or notably concerning ingredients>],
-  "summary": <string, 1-2 sentences about overall health impact>,
-  "personalizedNotes": <string or null, specific concerns for this user based on profile>
-}
+${SHARED_JSON_SCHEMA}
 
-Scoring: Start at 100. Deduct for seed oils (canola, soybean, sunflower, corn, cottonseed), artificial dyes, high-fructose corn syrup, MSG, BHT/BHA/TBHQ, carrageenan, artificial sweeteners. Award points for whole food ingredients, short ingredient lists.
+Scoring: Start at 100. Deduct for seed oils (canola, soybean, sunflower, corn, cottonseed, rapeseed), artificial dyes (Red 40, Yellow 5, etc.), high-fructose corn syrup, MSG, BHT/BHA/TBHQ, carrageenan, artificial sweeteners (sucralose, aspartame, acesulfame K). Award points for whole food ingredients, short ingredient lists, organic.
 Ratings: 80-100=Excellent, 60-79=Good, 40-59=Poor, 0-39=Bad.
+For the alternative, suggest a real well-known product that is a cleaner version of the same category.
 
-If the image does not show an ingredient label, return: {"score":0,"rating":"Bad","productName":"No Label Detected","ingredients":[],"flagged":[],"summary":"No ingredient label was found. Please photograph the ingredients list on the back or side of the product.","personalizedNotes":null}`;
+If the image does not show an ingredient label, return: {"score":0,"rating":"Bad","productName":"No Label Detected","brand":"","aiSays":"No ingredient label was found in this image.","ingredients":[],"flagged":[],"summary":"Please photograph the ingredients list on the back or side of the product.","personalizedNotes":null,"seedOils":{"present":false,"items":[]},"processingProfile":{"level":"Low","score":0},"additives":{"present":false,"items":[]},"rawIngredients":"","alternative":{"productName":"","brand":"","score":0,"rating":"Good","aiSays":"","seedOils":{"present":false,"items":[]},"processingProfile":{"level":"Low","score":0},"additives":{"present":false,"items":[]},"rawIngredients":""}}`;
 
 function fetchJson(url: string): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
@@ -92,7 +111,7 @@ router.post("/analyze/photo", async (req, res) => {
   try {
     const response = await openai.chat.completions.create({
       model: "gpt-5.4",
-      max_completion_tokens: 1500,
+      max_completion_tokens: 2500,
       messages: [
         { role: "system", content: VISION_SYSTEM_PROMPT + profileContext },
         {
@@ -132,7 +151,7 @@ router.post("/analyze/barcode", async (req, res) => {
   try {
     // Look up product on Open Food Facts
     const offData = await fetchJson(
-      `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?fields=product_name,brands,ingredients_text,ingredients`
+      `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?fields=product_name,brands,ingredients_text,ingredients,image_url`
     );
 
     const offProduct = offData.product as Record<string, unknown> | undefined;
@@ -145,9 +164,10 @@ router.post("/analyze/barcode", async (req, res) => {
       return;
     }
 
+    const brandName = String(offProduct.brands ?? "");
+    const productTitle = String(offProduct.product_name ?? "");
     const productName: string =
-      [offProduct.brands, offProduct.product_name].filter(Boolean).join(" — ") ||
-      "Unknown Product";
+      [brandName, productTitle].filter(Boolean).join(" — ") || "Unknown Product";
 
     // Prefer the structured ingredients list, fall back to raw text
     let ingredientsText: string;
@@ -175,22 +195,22 @@ router.post("/analyze/barcode", async (req, res) => {
 
     const response = await openai.chat.completions.create({
       model: "gpt-5.4",
-      max_completion_tokens: 1500,
+      max_completion_tokens: 2500,
       messages: [
         { role: "system", content: SCORE_SYSTEM_PROMPT + profileContext },
         {
           role: "user",
-          content: `Product: ${productName}\nIngredients: ${ingredientsText}\n\nAnalyze these ingredients and return the JSON with "productName" set to "${productName}".`,
+          content: `Product: ${productName}\nIngredients: ${ingredientsText}\n\nAnalyze these ingredients and return the JSON with "productName" set to "${productTitle || productName}" and "brand" set to "${brandName}".`,
         },
       ],
     });
 
     const content = response.choices[0]?.message?.content ?? "";
     const result = extractJsonFromText(content);
-    // Make sure productName is always set from the lookup
     if (!result.productName || result.productName === "Unknown Product") {
-      result.productName = productName;
+      result.productName = productTitle || productName;
     }
+    if (!result.brand) result.brand = brandName;
     res.json(result);
   } catch (err) {
     req.log.error({ err }, "Barcode analysis failed");

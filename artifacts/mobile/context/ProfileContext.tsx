@@ -7,11 +7,20 @@ import React, {
   useState,
 } from "react";
 
+export interface UserLifestyle {
+  ultraProcessed?: string;
+  waterFilter?: string;
+  cannedFoods?: string;
+  heatsInPlastic?: string;
+}
+
 export interface UserProfile {
   conditions: string[];
   avoid: string[];
   allergies: string[];
   diet: string;
+  symptoms?: string[];
+  lifestyle?: UserLifestyle;
 }
 
 interface ProfileContextValue {
