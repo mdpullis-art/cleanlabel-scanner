@@ -6,3 +6,21 @@ id = "6dDclCqE38jKz74L3fkNj"
 uri = "file://artifacts/mobile/assets/images/icon.png"
 type = "image"
 title = "generated_image"
+
+[[generated]]
+id = "uwKIymALtWZ1sQY6juh13"
+uri = "file://artifacts/mobile/assets/images/popcorn-mascot.png"
+type = "image"
+title = "popcorn cat mascot main"
+
+[[generated]]
+id = "7IGMq48iqXOTPptmBGEUL"
+uri = "file://artifacts/mobile/assets/images/popcorn-strong.png"
+type = "image"
+title = "popcorn cat strong pose"
+
+[[generated]]
+id = "WSIxyt2FT3PDUaEBOXIQD"
+uri = "file://artifacts/mobile/assets/images/popcorn-scan.png"
+type = "image"
+title = "popcorn cat scanning food"

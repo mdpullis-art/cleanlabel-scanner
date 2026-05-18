@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -11,6 +12,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+
+const POPCORN_MASCOT = require("../assets/images/popcorn-mascot.png");
 
 import { useScan } from "@/context/ScanContext";
 
@@ -185,8 +188,8 @@ export default function AlternativeScreen() {
         {aiSays ? (
           <View style={styles.aiCard}>
             <View style={styles.aiCardHeader}>
-              <Text style={styles.aiIcon}>🌿</Text>
-              <Text style={styles.aiCardTitle}>CleanLabel says</Text>
+              <Image source={POPCORN_MASCOT} style={styles.aiMascot} />
+              <Text style={styles.aiCardTitle}>Popcorn says</Text>
             </View>
             <Text style={styles.aiCardText}>{aiSays}</Text>
           </View>
@@ -405,7 +408,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   aiCardHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
-  aiIcon: { fontSize: 22 },
+  aiMascot: { width: 36, height: 36, borderRadius: 18 },
   aiCardTitle: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",

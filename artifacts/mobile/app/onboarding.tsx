@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
   Animated,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -13,6 +14,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+
+const POPCORN_STRONG = require("../assets/images/popcorn-strong.png");
+const POPCORN_SCAN = require("../assets/images/popcorn-scan.png");
 
 import { useProfile } from "@/context/ProfileContext";
 
@@ -204,7 +208,8 @@ export default function OnboardingScreen() {
       {/* Step 0: Welcome */}
       {step === 0 && (
         <View style={styles.centerContent}>
-          <View style={styles.welcomeLaurel}>
+          <Image source={POPCORN_STRONG} style={styles.welcomeMascot} resizeMode="contain" />
+          <View style={styles.welcomeTextBlock}>
             <Text style={styles.welcomeNum}>#1</Text>
             <Text style={styles.welcomeLabel}>clean eating{"\n"}companion</Text>
           </View>
@@ -358,6 +363,7 @@ export default function OnboardingScreen() {
         <View style={styles.centerContent}>
           {!calibrationDone ? (
             <>
+              <Image source={POPCORN_SCAN} style={styles.calibrationMascot} resizeMode="contain" />
               <CalibrationCounter progress={calibrationProgress} />
               <Text style={styles.calibrationSubtitle}>We're setting everything up for you</Text>
               <View style={styles.progressBarTrack}>
@@ -449,12 +455,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 32,
-    gap: 24,
+    gap: 20,
   },
-  welcomeLaurel: {
+  welcomeMascot: {
+    width: 200,
+    height: 200,
+  },
+  calibrationMascot: {
+    width: 120,
+    height: 120,
+    marginBottom: -8,
+  },
+  welcomeTextBlock: {
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
   },
   welcomeNum: {
     fontSize: 72,
