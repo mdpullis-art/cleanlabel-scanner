@@ -152,21 +152,21 @@ export default function ScanScreen() {
     }
   }
 
-  // Web fallback: use image picker since expo-camera doesn't run in browser
+  // Web fallback: launch camera directly
   async function webPickAndAnalyze() {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission Needed", "Photo library access is required.");
+      Alert.alert("Permission Needed", "Camera access is required to scan products.");
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
+    const result = await ImagePicker.launchCameraAsync({
       mediaTypes: "images",
       quality: 0.8,
       base64: true,
     });
     if (!result.canceled && result.assets[0]) {
       const asset = result.assets[0];
-      if (asset.base64) {
+      if (asset.uri) {
         await analyzePhoto(asset.uri);
       }
     }
@@ -195,8 +195,8 @@ export default function ScanScreen() {
               <ActivityIndicator color="#fff" />
             ) : (
               <>
-                <Ionicons name="images-outline" size={18} color="#fff" />
-                <Text style={styles.webBtnText}>Upload Label Photo</Text>
+                <Ionicons name="camera" size={18} color="#fff" />
+                <Text style={styles.webBtnText}>Take Photo</Text>
               </>
             )}
           </Pressable>
