@@ -10,6 +10,10 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: analyze
+    description: AI ingredient analysis
+  - name: profile
+    description: Health profile management
 paths:
   /healthz:
     get:
@@ -24,6 +28,60 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /analyze/photo:
+    post:
+      operationId: analyzePhoto
+      tags: [analyze]
+      summary: Analyze ingredients from a photo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzePhotoInput"
+      responses:
+        "200":
+          description: Analysis result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /profile/chat:
+    post:
+      operationId: profileChat
+      tags: [profile]
+      summary: AI-powered health profile chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileChatInput"
+      responses:
+        "200":
+          description: AI response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileChatResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +91,131 @@ components:
           type: string
       required:
         - status
-
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    AnalyzePhotoInput:
+      type: object
+      properties:
+        imageBase64:
+          type: string
+          description: Base64-encoded image data
+        mimeType:
+          type: string
+          description: Image MIME type (e.g. image/jpeg)
+        profile:
+          $ref: "#/components/schemas/UserProfile"
+      required:
+        - imageBase64
+        - mimeType
+    IngredientRisk:
+      type: string
+      enum: [low, moderate, high]
+    IngredientItem:
+      type: object
+      properties:
+        name:
+          type: string
+        risk:
+          $ref: "#/components/schemas/IngredientRisk"
+        reason:
+          type: string
+      required:
+        - name
+        - risk
+    AnalysisRating:
+      type: string
+      enum: [Excellent, Good, Poor, Bad]
+    AnalysisResult:
+      type: object
+      properties:
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        rating:
+          $ref: "#/components/schemas/AnalysisRating"
+        productName:
+          type: string
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/IngredientItem"
+        flagged:
+          type: array
+          items:
+            $ref: "#/components/schemas/IngredientItem"
+        summary:
+          type: string
+        personalizedNotes:
+          type: string
+      required:
+        - score
+        - rating
+        - productName
+        - ingredients
+        - flagged
+        - summary
+    UserProfile:
+      type: object
+      properties:
+        conditions:
+          type: array
+          items:
+            type: string
+          description: Health conditions (e.g. Hashimotos, diabetes)
+        avoid:
+          type: array
+          items:
+            type: string
+          description: Ingredients to avoid (e.g. seed oils, gluten)
+        allergies:
+          type: array
+          items:
+            type: string
+          description: Allergies
+        diet:
+          type: string
+          description: Dietary pattern (e.g. keto, vegan, paleo)
+      required:
+        - conditions
+        - avoid
+        - allergies
+    ChatMessage:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+      required:
+        - role
+        - content
+    ProfileChatInput:
+      type: object
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMessage"
+        currentProfile:
+          $ref: "#/components/schemas/UserProfile"
+      required:
+        - messages
+    ProfileChatResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        profile:
+          $ref: "#/components/schemas/UserProfile"
+        done:
+          type: boolean
+      required:
+        - message
+        - done
