@@ -271,8 +271,8 @@ export default function ProfileScreen() {
         ]}
       >
         <Text style={[styles.title, { color: colors.foreground }]}>Profile</Text>
-        {profile && chatMode && (
-          <Pressable onPress={() => { setChatMode(false); setStarted(false); }}>
+        {(chatMode || started) && (
+          <Pressable onPress={() => { setChatMode(false); setStarted(false); setMessages([]); }}>
             <Ionicons name="close" size={24} color={colors.mutedForeground} />
           </Pressable>
         )}
