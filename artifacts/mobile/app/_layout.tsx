@@ -35,20 +35,18 @@ function RootLayoutNav() {
   const segments = useSegments();
 
   useEffect(() => {
+    if (!profileLoaded) return;
+    // Re-read from AsyncStorage on every route change so we always have the
+    // latest value — prevents stale-state loop after onboarding completes
     AsyncStorage.getItem(ONBOARDING_KEY).then((val) => {
-      setOnboardingDone(val === "true");
+      const done = val === "true";
+      setOnboardingDone(done);
+      const inOnboarding = segments[0] === "onboarding";
+      if (!done && !inOnboarding) {
+        router.replace("/onboarding");
+      }
     });
-  }, []);
-
-  useEffect(() => {
-    if (onboardingDone === null || !profileLoaded) return;
-    const inOnboarding = segments[0] === "onboarding";
-    // Only auto-redirect to onboarding on first launch (not done yet)
-    // Never redirect away — user may intentionally navigate there to retake
-    if (!onboardingDone && !inOnboarding) {
-      router.replace("/onboarding");
-    }
-  }, [onboardingDone, profileLoaded, segments]);
+  }, [profileLoaded, segments]);
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
