@@ -2,10 +2,11 @@ import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useFocusEffect, useRouter } from "expo-router";
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Platform,
   Pressable,
   StyleSheet,
@@ -35,12 +36,27 @@ export default function ScanScreen() {
   const [mode, setMode] = useState<ScanMode>("barcode");
   const [analyzing, setAnalyzing] = useState(false);
   const [statusText, setStatusText] = useState("");
+  const [lockedOn, setLockedOn] = useState(false);
   const barcodeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const processingRef = useRef(false);
+
+  // Animated scan laser line
+  const laserAnim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(laserAnim, { toValue: 1, duration: 1400, useNativeDriver: true }),
+        Animated.timing(laserAnim, { toValue: 0, duration: 1400, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [laserAnim]);
 
   useFocusEffect(
     useCallback(() => {
       processingRef.current = false;
+      setLockedOn(false);
       return () => {
         if (barcodeDebounceRef.current) clearTimeout(barcodeDebounceRef.current);
       };
@@ -73,9 +89,14 @@ export default function ScanScreen() {
   async function handleBarcode(barcode: string) {
     if (processingRef.current || analyzing) return;
     processingRef.current = true;
+    // Instant lock-on feedback before API call
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setStatusText("Looking up product…");
+    setLockedOn(true);
+    setStatusText("Barcode locked — fetching product…");
+    // Brief moment to show the green lock-on frame
+    await new Promise((r) => setTimeout(r, 120));
     setAnalyzing(true);
+    setLockedOn(false);
     try {
       const body: Record<string, unknown> = { barcode };
       if (profile) body.profile = profile;
@@ -87,10 +108,11 @@ export default function ScanScreen() {
         err instanceof Error
           ? err.message
           : "Product not found. Try scanning the ingredient label instead.",
-        [{ text: "OK", onPress: () => { processingRef.current = false; } }]
+        [{ text: "OK", onPress: () => { processingRef.current = false; setLockedOn(false); } }]
       );
     } finally {
       setAnalyzing(false);
+      setLockedOn(false);
       setStatusText("");
     }
   }
@@ -245,7 +267,7 @@ export default function ScanScreen() {
             ? ({ data }) => {
                 if (processingRef.current) return;
                 if (barcodeDebounceRef.current) clearTimeout(barcodeDebounceRef.current);
-                barcodeDebounceRef.current = setTimeout(() => handleBarcode(data), 600);
+                barcodeDebounceRef.current = setTimeout(() => handleBarcode(data), 180);
               }
             : undefined
         }
@@ -280,12 +302,42 @@ export default function ScanScreen() {
       {!analyzing && (
         <View style={styles.frameArea} pointerEvents="none">
           <View style={mode === "barcode" ? styles.barcodeFrame : styles.labelFrame}>
-            <View style={[styles.corner, styles.cornerTL]} />
-            <View style={[styles.corner, styles.cornerTR]} />
-            <View style={[styles.corner, styles.cornerBL]} />
-            <View style={[styles.corner, styles.cornerBR]} />
-            <Text style={styles.frameHint}>
-              {mode === "barcode" ? "Point at a barcode" : "Frame the ingredient list"}
+            {/* Corners — green when locked on */}
+            <View style={[styles.corner, styles.cornerTL, lockedOn && styles.cornerLocked]} />
+            <View style={[styles.corner, styles.cornerTR, lockedOn && styles.cornerLocked]} />
+            <View style={[styles.corner, styles.cornerBL, lockedOn && styles.cornerLocked]} />
+            <View style={[styles.corner, styles.cornerBR, lockedOn && styles.cornerLocked]} />
+
+            {/* Animated laser line (barcode mode only) */}
+            {mode === "barcode" && !lockedOn && (
+              <Animated.View
+                style={[
+                  styles.laser,
+                  {
+                    transform: [
+                      {
+                        translateY: laserAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [-58, 58],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              />
+            )}
+
+            {/* Lock-on flash */}
+            {lockedOn && (
+              <View style={styles.lockOnFill} />
+            )}
+
+            <Text style={[styles.frameHint, lockedOn && styles.frameHintLocked]}>
+              {lockedOn
+                ? "✓ Barcode detected"
+                : mode === "barcode"
+                ? "Hover over any barcode"
+                : "Frame the ingredient list"}
             </Text>
           </View>
         </View>
@@ -455,12 +507,35 @@ const styles = StyleSheet.create({
   cornerTR: { top: 0, right: 0, borderTopWidth: CORNER_W, borderRightWidth: CORNER_W, borderTopRightRadius: 6 },
   cornerBL: { bottom: 0, left: 0, borderBottomWidth: CORNER_W, borderLeftWidth: CORNER_W, borderBottomLeftRadius: 6 },
   cornerBR: { bottom: 0, right: 0, borderBottomWidth: CORNER_W, borderRightWidth: CORNER_W, borderBottomRightRadius: 6 },
+  cornerLocked: { borderColor: "#4ade80" },
+  laser: {
+    position: "absolute",
+    left: 8,
+    right: 8,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: "#4ade80",
+    shadowColor: "#4ade80",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.9,
+    shadowRadius: 6,
+  },
+  lockOnFill: {
+    position: "absolute",
+    top: 0, left: 0, right: 0, bottom: 0,
+    backgroundColor: "rgba(74,222,128,0.12)",
+    borderRadius: 4,
+  },
   frameHint: {
     color: "rgba(255,255,255,0.75)",
     fontSize: 13,
     fontFamily: "Inter_400Regular",
     position: "absolute",
     bottom: -28,
+  },
+  frameHintLocked: {
+    color: "#4ade80",
+    fontFamily: "Inter_600SemiBold",
   },
 
   // Analyzing overlay
