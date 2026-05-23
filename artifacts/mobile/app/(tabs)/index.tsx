@@ -40,27 +40,29 @@ export default function ScanScreen() {
   const barcodeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const processingRef = useRef(false);
 
-  // Animated scan laser line
+  // Animated scan laser line — restarted every time the screen gains focus
   const laserAnim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(laserAnim, { toValue: 1, duration: 1400, useNativeDriver: true }),
-        Animated.timing(laserAnim, { toValue: 0, duration: 1400, useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [laserAnim]);
 
   useFocusEffect(
     useCallback(() => {
       processingRef.current = false;
       setLockedOn(false);
+
+      // Restart laser from the top each time we're back on this screen
+      laserAnim.setValue(0);
+      const loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(laserAnim, { toValue: 1, duration: 1400, useNativeDriver: true }),
+          Animated.timing(laserAnim, { toValue: 0, duration: 1400, useNativeDriver: true }),
+        ])
+      );
+      loop.start();
+
       return () => {
+        loop.stop();
         if (barcodeDebounceRef.current) clearTimeout(barcodeDebounceRef.current);
       };
-    }, [])
+    }, [laserAnim])
   );
 
   const BASE_URL = `https://${process.env.EXPO_PUBLIC_DOMAIN}`;
