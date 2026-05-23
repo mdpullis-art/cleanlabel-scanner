@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useFocusEffect, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -39,6 +39,7 @@ export default function ScanScreen() {
   const [lockedOn, setLockedOn] = useState(false);
   const barcodeDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const processingRef = useRef(false);
+  const cameraRef = useRef<ComponentRef<typeof CameraView>>(null);
 
   // Animated scan laser line — restarted every time the screen gains focus
   const laserAnim = useRef(new Animated.Value(0)).current;
@@ -119,38 +120,25 @@ export default function ScanScreen() {
     }
   }
 
-  // ── Label photo (uses ImagePicker so base64 comes back directly) ──────────
+  // ── Label photo — shoot directly from the live CameraView ────────────────
   async function captureLabel() {
-    if (analyzing) return;
-
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== "granted") {
-      Alert.alert("Camera Permission Needed", "Please allow camera access in settings.");
-      return;
-    }
-
-    const picked = await ImagePicker.launchCameraAsync({
-      mediaTypes: "images",
-      quality: 0.5,   // keeps payload well under 25 MB limit
-      base64: true,
-      exif: false,
-    });
-
-    if (picked.canceled || !picked.assets[0]) return;
-    const asset = picked.assets[0];
-
-    if (!asset.base64) {
-      Alert.alert("Error", "Could not read image data. Please try again.");
-      return;
-    }
-
+    if (analyzing || !cameraRef.current) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setStatusText("Analyzing ingredient label…");
     setAnalyzing(true);
     try {
+      const photo = await cameraRef.current.takePictureAsync({
+        quality: 0.5,
+        base64: true,
+        exif: false,
+      });
+      if (!photo?.base64) {
+        Alert.alert("Error", "Could not capture photo. Please try again.");
+        return;
+      }
       const body: Record<string, unknown> = {
-        imageBase64: asset.base64,
-        mimeType: asset.mimeType ?? "image/jpeg",
+        imageBase64: photo.base64,
+        mimeType: "image/jpeg",
       };
       if (profile) body.profile = profile;
       await postAndNavigate("photo", body);
@@ -262,6 +250,7 @@ export default function ScanScreen() {
   return (
     <View style={[styles.container, { backgroundColor: "#000" }]}>
       <CameraView
+        ref={cameraRef}
         style={StyleSheet.absoluteFill}
         facing="back"
         onBarcodeScanned={
@@ -380,10 +369,10 @@ export default function ScanScreen() {
           </Pressable>
         </View>
 
-        {/* Shutter button in label mode */}
+        {/* Shutter button in label mode — floats above the bottom bar */}
         {mode === "label" && !analyzing && (
           <Pressable
-            style={({ pressed }) => [styles.shutter, { opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => [styles.shutter, { opacity: pressed ? 0.7 : 1, marginBottom: 8 }]}
             onPress={captureLabel}
           >
             <View style={styles.shutterInner} />
